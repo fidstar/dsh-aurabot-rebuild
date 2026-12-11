@@ -58,9 +58,9 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/aureth-labs/dsh-aurabot-qq.git"
+    "url": "https://github.com/fidstar/dsh-aurabot-rebuild.git"
   },
-  "homepage": "https://github.com/aureth-labs/dsh-aurabot-qq",
+  "homepage": "https://github.com/fidstar/dsh-aurabot-rebuild",
   "engines": {
     "node": ">=22.13.0"
   }

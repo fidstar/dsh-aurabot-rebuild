@@ -21,6 +21,20 @@ import { devNull } from 'node:os'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { dataDir } from './store.js'
+import { backupsDir } from './paths.js'
+
+/** 本地备份目录（配置的）优先，老位置也认，避免升级后旧备份看不到。 */
+const backupDirs = () => [...new Set([backupsDir(), dataDir('backups')])]
+const localBackupNames = (re = null) => {
+  const out = []
+  for (const dir of backupDirs()) {
+    try {
+      for (const name of readdirSync(dir)) if (!re || re.test(name)) if (!out.includes(name)) out.push(name)
+    } catch (error) { /* 目录不存在 */ }
+  }
+  return out
+}
+const localBackupFile = (name) => backupDirs().map((dir) => join(dir, name)).find((file) => existsSync(file)) || join(backupsDir(), name)
 
 const workDir = () => dataDir('backups', '.gitee')
 /** 仓库里的归档根：每份备份一个日期命名文件夹 backups/aurabot-backup-YYYYMMDD-HHMM/。 */
@@ -277,8 +291,7 @@ export async function downloadWebdavBackup(r, name) {
 
 async function pushBackupWebdav(r, { onLog = () => {}, sourceName = '' } = {}) {
   const { folder, password, auth } = await ensureWebdavFolder(r)
-  const dir = join(dataDir('backups'))
-  const all = existsSync(dir) ? readdirSync(dir).filter((n) => BACKUP_ZIP_RE.test(n)).sort().reverse() : []
+  const all = localBackupNames(BACKUP_ZIP_RE).sort().reverse()
   let name = String(sourceName || '')
   if (name) {
     if (!BACKUP_ZIP_RE.test(name)) throw new Error('要上传的备份文件名不对')
@@ -288,7 +301,7 @@ async function pushBackupWebdav(r, { onLog = () => {}, sourceName = '' } = {}) {
     name = all.find((n) => re.test(n)) || ''
   }
   if (!name) throw new Error('还没有备份文件：先「立即备份」一次，或等每天到点自动打包')
-  const full = join(dir, name)
+  const full = localBackupFile(name)
   let buf
   try { buf = await readFile(full) } catch (error) { throw new Error('读不了最新备份文件：' + redact(error.message, password)) }
   onLog({ out: `上传 ${name}（${Math.round(buf.length / 1024)} KB）到 WebDAV…` })
@@ -351,8 +364,7 @@ async function pushBackupGitee(r, { version = '', onLog = () => {} } = {}) {
   if (!NAME_RE.test(String(r.repo))) throw new Error('仓库名格式不对：只能用字母、数字、点、下划线和连字符，不能带路径或特殊字符（如 ../other、a/b、a?b）')
   const branch = String(r.branch || 'master')
   if (!BRANCH_RE.test(branch) || branch.includes('..') || branch.startsWith('-') || branch.startsWith('/')) throw new Error('分支名格式不对：只能用字母、数字、点、下划线、连字符和斜杠，且不能以 - 或 .. 开头')
-  const dir = join(dataDir('backups'))
-  const zips = existsSync(dir) ? readdirSync(dir).filter((n) => /^aurabot-backup-\d{8}-\d{4}\.zip$/.test(n)).sort().reverse() : []
+  const zips = localBackupNames(/^aurabot-backup-\d{8}-\d{4}\.zip$/).sort().reverse()
   if (!zips.length) throw new Error('还没有备份文件：先「立即备份」一次，或等每天到点自动打包')
   const name = zips[0]
   const base = baseOf(name)
@@ -415,13 +427,13 @@ async function pushBackupGitee(r, { version = '', onLog = () => {} } = {}) {
   const outDir = join(root, base)
   mkdirSync(outDir, { recursive: true })
   const splitMax = pushHooks.splitMax || SPLIT_MAX_DEFAULT
-  const size = statSync(join(dir, name)).size
+  const size = statSync(localBackupFile(name)).size
   const pushed = []
   if (size <= splitMax) {
-    copyFileSync(join(dir, name), join(outDir, name))
+    copyFileSync(localBackupFile(name), join(outDir, name))
     pushed.push(name)
   } else {
-    const data = await readFile(join(dir, name))
+    const data = await readFile(localBackupFile(name))
     const count = Math.ceil(size / splitMax)
     for (let i = 0; i < count; i++) {
       const part = `${name}.part${String(i + 1).padStart(2, '0')}`

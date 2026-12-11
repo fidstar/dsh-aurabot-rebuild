@@ -57,6 +57,7 @@ import { applyPendingRestore, cancelRestore, createBackup, listBackups, pendingM
 import { pushBackup, listWebdavBackups, downloadWebdavBackup } from './core/backup-push.js'
 import { cleanText } from './core/text.js'
 import { createBridge } from './core/bridge.js'
+import { setRuntimePaths, defaultPaths, backupsDir, qqWorkspaceDir, defaultWorkspaceDir, imageGenDir } from './core/paths.js'
 import { createDangerGuard, safeOwnedSession } from './security/danger.js'
 import { createAuditor } from './autotelic/audit.js'
 import { setSsrpMode, assertPublicUrl, fetchGuarded } from './core/net.js'
@@ -161,6 +162,11 @@ export function apply(ctx) {
     if (restored) log.info(`已恢复备份：${restored} 个文件，原来的文件在 backups/ 里留了底`)
   } catch (error) { log.error('恢复备份失败：', error.message) }
   let cfg = loadConfig()
+  setRuntimePaths(cfg)
+  // 首次启动就把默认目录建出来（都在非 C 盘的 aurobot 下），面板里显示/打开时不至于空着
+  try {
+    for (const dir of [qqWorkspaceDir(), defaultWorkspaceDir(), backupsDir(), imageGenDir()]) ensureDir(dir)
+  } catch (error) { log.warn('创建默认目录失败：' + error.message) }
   // 会话压缩线的落地状态：patch 在 DSH 启动时读一次，改完要重启才生效，面板据此提示
   let compactionState = { ok: true, changed: false, error: '' }
   const syncCompaction = () => {
@@ -204,6 +210,7 @@ export function apply(ctx) {
     // 统一提交函数（方案 §2.2）：落盘 + 发布 + configRevision 递增都收敛在 commitConfig 里；
     // 值与已发布配置完全一致时不落盘不递增（面板「只提交没变化字段」回执取接纳时版本）。
     cfg = commitConfig(next, before)
+    setRuntimePaths(cfg)
     try { syncCompaction() } catch (error) { log.warn('会话压缩阈值校正失败：' + error.message) }
     // 改机器人号后旧连接的核对结果立刻失效，必须重新核对才能处理消息或完成向导。
     if (before.botQQ !== cfg.botQQ) {
@@ -2522,7 +2529,7 @@ export function apply(ctx) {
     if (req.method !== 'POST' || req.headers?.['x-aurabot-backup'] !== '1') return { ok: false, message: '请从面板发起操作' }
     return run(req)
   }
-  route('/backup/state', async () => ({ ok: true, job: backupJob, list: listBackups(), pending: pendingRestore(), modules: pendingModules(), dir: dataDir('backups') }))
+  route('/backup/state', async () => ({ ok: true, job: backupJob, list: listBackups(), pending: pendingRestore(), modules: pendingModules(), dir: backupsDir() }))
   route('/backup/create', backupAction(async () => {
     if (backupJob?.running) return { ok: false, message: '上一个备份还在打包' }
     backupJob = { running: true, done: 0, total: 0 }
@@ -2531,7 +2538,9 @@ export function apply(ctx) {
       .catch((error) => { backupJob = { running: false, error: error.message }; log.error('备份失败：', error.message) })
     return { ok: true, message: '开始打包了' }
   }))
-  route('/backup/open', backupAction(async () => openFolder(dataDir('backups'))))
+  route('/backup/open', backupAction(async () => openFolder(backupsDir())))
+  // 目录默认值：面板「恢复默认」和占位提示用，保证和启动时的解析规则一致
+  route('/paths/defaults', async () => ({ ok: true, ...defaultPaths() }))
   route('/backup/upload', backupAction(async (req) => {
     const buf = await readRaw(req, 2 * 1024 * 1024 * 1024 - 1)
     if (!buf.length) return { ok: false, message: '文件是空的' }

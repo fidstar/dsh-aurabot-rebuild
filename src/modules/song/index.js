@@ -3,6 +3,7 @@
 
 import { createHash } from 'node:crypto'
 import { createSongStudio, checkRoot, listDrives } from '../../song/studio.js'
+import { createQrLogin } from '../../song/qr-login.js'
 import { privateCapabilityAllowed } from '../../chat/access.js'
 import { defineTool, str, int, bool } from '../../tools/tools.js'
 
@@ -17,7 +18,7 @@ export default {
   version: '1.0.0',
   description: '用她的声音翻唱一首歌，做好发语音条（qq_song_cover、/sing）',
   tab: 'song',
-  files: ['song/studio.js', 'song/segment.js'],
+  files: ['song/studio.js', 'song/segment.js', 'song/qr-login.js'],
   setup(api) {
     const { hub, local, http } = api.core
     const mood = api.lazy('mood')
@@ -74,6 +75,30 @@ export default {
       try { return { ok: true, list: await song.search(http.query(req).q || '') } } catch (error) { return { ok: false, message: error.message, list: [] } }
     })
     api.route('/song/account', async () => song.account())
+    // 网易云扫码登录：官方接口出码，面板自己画二维码；扫完自动把 MUSIC_U 写进配置（只写一次）
+    const qr = createQrLogin({ log: api.log })
+    const savedQr = new Set()
+    api.route('/song/qr/start', async () => qr.start())
+    api.route('/song/qr/status', async (req) => {
+      const id = String(http.query(req).id || '')
+      const r = await qr.poll(id)
+      if (r.state !== 'done') return { ok: r.state !== 'error', state: r.state, message: r.message }
+      if (savedQr.has(id)) return { ok: true, state: 'done', account: r.account }
+      try {
+        if (!r.cookie) return { ok: false, state: 'error', message: '登录票没拿到，重新生成一个' }
+        api.setConfig({ song: { neteaseCookie: r.cookie } })
+        savedQr.add(id)
+        return { ok: true, state: 'done', account: r.account }
+      } catch (error) {
+        return { ok: false, state: 'error', message: '票拿到了但保存失败：' + error.message }
+      }
+    })
+    api.route('/song/qr/cancel', async (req) => {
+      const id = String((await http.body(req)).id || '')
+      savedQr.delete(id)
+      return qr.cancel(id)
+    })
+    api.onDispose?.(() => qr.dispose())
     // 导入音色：面板把文件原样传上来（.zip / .pth / .index），文件名放在 ?name= 里
     api.route('/song/import', async (req) => {
       const name = http.query(req).name || ''

@@ -8,6 +8,22 @@ export function dshHome() {
   return process.env.DSH_HOME || join(homedir(), '.dsh')
 }
 
+/**
+ * 「aurabot 家目录」：QQ 会话、备份、翻唱环境、ffmpeg、生图这些大文件的默认落脚点。
+ * 默认挑一个非 C 盘的固定盘（D→Z），放 <盘符>:\aurabot；没有别的盘才退回用户目录。
+ * 环境变量 AURABOT_ROOT 可覆盖（测试和自定义部署用）。
+ */
+export function aurabotRoot() {
+  const env = String(process.env.AURABOT_ROOT || '').trim()
+  if (env) return env
+  for (const letter of 'DEFGHIJKLMNOPQRSTUVWXYZ') {
+    try {
+      if (existsSync(`${letter}:\\`)) return `${letter}:\\aurabot`
+    } catch (error) {}
+  }
+  return join(homedir(), 'aurabot')
+}
+
 /** 插件所有数据都放这儿：~/.dsh/plugins-data/aurabot/ */
 export function dataDir(...parts) {
   const base = process.env.AURABOT_DATA_DIR || join(dshHome(), 'plugins-data', 'aurabot')

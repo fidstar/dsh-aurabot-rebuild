@@ -6,11 +6,12 @@
 import { readdirSync, statSync, unlinkSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { basename, extname, isAbsolute, join, normalize, relative } from 'node:path'
-import { dataDir, ensureDir } from '../core/store.js'
+import { ensureDir } from '../core/store.js'
+import { imageGenDir } from '../core/paths.js'
 import { mimeOf } from '../chat/inbound.js'
 
 const IMG_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif'])
-const dir = () => dataDir('imagegen')
+const dir = () => imageGenDir()
 
 /**
  * 把画好的图存一份，返回文件路径；存失败返回 ''。

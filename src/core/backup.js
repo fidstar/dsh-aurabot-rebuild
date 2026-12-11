@@ -10,6 +10,7 @@ import { crc32, deflateRawSync, inflateRawSync } from 'node:zlib'
 import { homedir } from 'node:os'
 import { join, parse, relative } from 'node:path'
 import { dataDir, dshHome } from './store.js'
+import { backupsDir as configuredBackupsDir } from './paths.js'
 import { captureMemoryBackup, MEMORY_FILES } from '../features/memory-store.js'
 
 const MANIFEST = 'aurabot-backup.json'
@@ -137,7 +138,7 @@ async function readBackupFile(base, entry) {
   } finally { await file.close() }
 }
 
-const backupsDir = () => dataDir('backups')
+const backupsDir = () => configuredBackupsDir()
 const stageDir = () => dataDir('.restore')
 const sessionStage = () => dataDir('.restore-sessions')
 const pendingFile = () => dataDir('.restore-pending.json')
@@ -289,7 +290,15 @@ export async function createBackup({ version = '', workspaceDir = '', now = new 
     if (checkPath(data, tmpRel).key !== tempKey) throw unsafePath(tmpRel)
     checkPath(data, finalRel)
     await rename(tmp, final)
-    return { file: final, name, files: entries.length - 1, bytes, skipped: skippedFiles, market, sessions, configOnly: Boolean(configOnly) }
+    // 打包始终在数据目录里完成（路径安全校验都基于它），完成后挪到用户配置的备份目录。
+    const publish = backupsDir()
+    mkdirSync(publish, { recursive: true })
+    const target = join(publish, name)
+    if (target !== final) {
+      rmSync(target, { force: true })
+      renameSync(final, target)
+    }
+    return { file: target, name, files: entries.length - 1, bytes, skipped: skippedFiles, market, sessions, configOnly: Boolean(configOnly) }
   } catch (error) {
     await fh.close().catch(() => {})
     try {
@@ -703,12 +712,19 @@ export function pendingRestore() {
 }
 
 export function listBackups() {
-  try {
-    return readdirSync(backupsDir()).filter((n) => n.endsWith('.zip') && n !== 'incoming.zip').map((name) => {
-      const st = statSync(join(backupsDir(), name))
-      return { name, bytes: st.size, at: st.mtimeMs }
-    }).sort((a, b) => b.at - a.at)
-  } catch (error) { return [] }
+  const dirs = [...new Set([backupsDir(), dataDir('backups')])]
+  const seen = new Map()
+  for (const dir of dirs) {
+    try {
+      for (const name of readdirSync(dir)) {
+        if (!name.endsWith('.zip') || name === 'incoming.zip') continue
+        if (seen.has(name)) continue
+        const st = statSync(join(dir, name))
+        seen.set(name, { name, bytes: st.size, at: st.mtimeMs })
+      }
+    } catch (error) { /* 目录不存在就跳过 */ }
+  }
+  return [...seen.values()].sort((a, b) => b.at - a.at)
 }
 
 /** 上传和远端下载共用受保护的落盘及暂存流程。 */

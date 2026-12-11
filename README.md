@@ -8,11 +8,11 @@
 
 [English](README_EN.md) · **简体中文**
 
-[![release](https://img.shields.io/github/v/release/aureth-labs/dsh-aurabot-qq?include_prereleases&label=release&color=4a7dff)](https://github.com/aureth-labs/dsh-aurabot-qq/releases)
-[![license](https://img.shields.io/github/license/aureth-labs/dsh-aurabot-qq?color=3fb950)](LICENSE)
+[![release](https://img.shields.io/github/v/release/fidstar/dsh-aurabot-rebuild?include_prereleases&label=release&color=4a7dff)](https://github.com/fidstar/dsh-aurabot-rebuild/releases)
+[![license](https://img.shields.io/github/license/fidstar/dsh-aurabot-rebuild?color=3fb950)](LICENSE)
 [![DSH plugin](https://img.shields.io/badge/DeepSeek%20Harness-plugin-6a5acd)](https://github.com/deepseek-ai/deepseek-harness)
 [![QQ](https://img.shields.io/badge/QQ-SnowLuma%20%2F%20OneBot%20v11-12b7f5)](https://github.com/SnowLuma/SnowLuma)
-[![stars](https://img.shields.io/github/stars/aureth-labs/dsh-aurabot-qq?color=f5b301)](https://github.com/aureth-labs/dsh-aurabot-qq/stargazers)
+[![stars](https://img.shields.io/github/stars/fidstar/dsh-aurabot-rebuild?color=f5b301)](https://github.com/aureth-labs/dsh-aurabot-qq/stargazers)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](#-参与贡献)
 
 </div>
@@ -69,13 +69,13 @@ QQ ⇄ SnowLuma（OneBot v11，你自己安装/已有机器人也行）⇄ Aurab
 **Windows 桌面版：**
 
 ```powershell
-& "$env:LOCALAPPDATA\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add github:aureth-labs/dsh-aurabot-qq
+& "$env:LOCALAPPDATA\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add github:fidstar/dsh-aurabot-rebuild
 ```
 
 **Linux / Docker（换成你在用的 profile；容器里就进容器执行）：**
 
 ```bash
-dsh plugin --profile <profile> add github:aureth-labs/dsh-aurabot-qq
+dsh plugin --profile <profile> add github:fidstar/dsh-aurabot-rebuild
 ```
 
 装好后重启 DSH，左侧栏「自动化任务」下面会出现 **Aurabot**。
@@ -180,7 +180,7 @@ dsh plugin --profile <profile> add github:aureth-labs/dsh-aurabot-qq
 ## 🧑💻 开发
 
 ```bash
-git clone https://github.com/aureth-labs/dsh-aurabot-qq.git
+git clone https://github.com/fidstar/dsh-aurabot-rebuild.git
 cd dsh-aurabot-qq
 npm test        # 单元测试 + 假 DSH 宿主/模拟 OneBot 的端到端测试
 ```

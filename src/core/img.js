@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { mimeOf } from '../chat/inbound.js'
+import { defaultPaths } from './paths.js'
 
 const EXE = process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg'
 
@@ -14,6 +15,8 @@ export function findFfmpeg(configured = '', { pathEnv = process.env.PATH || '', 
   const cands = []
   const own = String(configured || '').trim()
   if (own) cands.push(own)
+  // 默认位置：<aurabot 家目录>/ffmpeg/bin/ffmpeg(.exe)
+  cands.push(defaultPaths().ffmpegPath)
   for (const d of String(pathEnv).split(sep)) if (d && d.trim()) cands.push(join(d.trim(), EXE))
   if (process.platform === 'win32') cands.push('C:\\ffmpeg\\bin\\ffmpeg.exe', 'C:\\Program Files\\ffmpeg\\bin\\ffmpeg.exe')
   else cands.push('/usr/bin/ffmpeg', '/usr/local/bin/ffmpeg', '/opt/homebrew/bin/ffmpeg')

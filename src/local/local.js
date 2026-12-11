@@ -38,8 +38,8 @@ export async function toImageBuffer(r) {
 export const fileOf = (r) => (typeof r === 'string' ? r : r?.file || r?.output || '')
 
 export function createLocal({ getConfig, log }) {
-  const dir = () => dataDir('local')
-  const outDir = () => dataDir('local', 'out')
+  const dir = () => String(getConfig().localDir || '').trim() || dataDir('local')
+  const outDir = () => join(dir(), 'out')
   const pathOf = (slot) => join(dir(), SLOTS[slot].file)
   const last = {} // slot → { ok, at, message }
 

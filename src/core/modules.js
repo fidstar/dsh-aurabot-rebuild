@@ -13,6 +13,7 @@ import { randomUUID } from 'node:crypto'
 import { join, dirname, relative, resolve, sep, isAbsolute } from 'node:path'
 import { pathToFileURL, fileURLToPath } from 'node:url'
 import { dataDir } from './store.js'
+import { modulesDir } from './paths.js'
 import { registerSecretField } from './config.js'
 import { defineTool } from '../tools/tools.js'
 import { selfName, personaScope, personaNow } from '../persona/personas.js'
@@ -33,7 +34,7 @@ const TYPES = 'aurabot.d.ts'
 // 从内置搬到社区库的模块：接口路径不变，面板页照常能用
 const STABLE_ROUTES = new Set(['pet', 'douyin', 'heybox', 'group-admin'])
 
-export const userDir = () => dataDir('modules')
+export const userDir = () => modulesDir()
 
 /** 内部源码全部按「相对 src 的路径」开放出来：lib('features/memory.js') → 那个文件导出的全部东西。 */
 const libCache = new Map()

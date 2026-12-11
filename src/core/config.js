@@ -5,7 +5,7 @@ import { normalizeMemberFilter } from '../chat/member-filter.js'
 
 import { randomUUID } from 'node:crypto'
 import { normalizeChatEfforts } from '../chat/effort-command.js'
-import { dataDir, readJson, writeJson } from './store.js'
+import { aurabotRoot, dataDir, readJson, writeJson } from './store.js'
 import { DEFAULT_GROUP_POLICY } from '../chat/group-policy.js'
 import { LEVELS, PROFILE_PERM_KEYS, PROFILE_PERM_LEVELS, profilePermDefault } from '../chat/access.js'
 import { normalizeChatModels } from '../chat/chat-model.js'
@@ -45,7 +45,10 @@ export const DEFAULTS = {
   // 用什么接 QQ：snowluma = 插件帮你管 SnowLuma（Windows）；onebot = 接你已有的 OneBot v11 机器人（NapCat、LLOneBot、Lagrange、Docker 里的 SnowLuma……），
   // 这时只按下面 snowluma.httpUrl / wsUrl / token 去连，不启动、不注入任何东西
   gateway: 'snowluma',
-  workspaceDir: '', // QQ 会话放在哪个文件夹（DSH 里的「Aurabot · QQ」工作区）；留空 = 默认（用户目录下 Aurabot\\qq-chats）
+  workspaceDir: '', // QQ 会话放在哪个文件夹（DSH 里的「Aurabot · QQ」工作区）；留空 = <aurabot 家目录>/qq-chats
+  defaultWorkspaceDir: '', // DSH 的默认工作区文件夹；留空 = <aurabot 家目录>/default-workspace
+  modulesDir: '', // 自己写的模块放哪；留空 = 数据目录 modules/
+  localDir: '', // 本地接口脚本（tts/image/song/asr/video）放哪；留空 = 数据目录 local/
   // 发文件（#52）：默认开但限制很多——她只能把 QQ 工作区（workspaceDir）和 dirs 里列的目录中的文件当文件发出去；
   // 单个文件有大小上限；主人私聊里能触发，群里只在主人开口那一轮能触发（可以发给白名单里的人和群）。日志里会记下发了什么。
   // imageByPath（#169）：本地图片先按路径直发，被网关明确拒绝才改用 base64；网关和 NapCat 没共享挂载时会自动回退。
@@ -87,6 +90,7 @@ export const DEFAULTS = {
   forward: { expandEarly: false, expandHistory: false }, // 合并转发：expandEarly=消息一进来就展开成文字存进上下文（哪怕这条不交给她，代价是每条转发多调一次 get_forward_msg）；expandHistory=交给她之前把缓冲里还没展开过的转发补展开（每条只拉一次）
   imageGen: {
     enabled: false,
+    dir: '', // 画作存哪；留空 = <aurabot 家目录>/imagegen
     provider: 'openai', // openai / custom / minimax；codex = 实验性订阅接法（需单独登录）
     baseUrl: '',
     baseUrlOptions: [], // 面板「服务地址」下拉里用户自己添加的常用地址（官方推荐的赞助商地址固定第一项，不存这里）
@@ -428,6 +432,7 @@ export const DEFAULTS = {
   },
   // 云备份：每天到点自动打包并把最新备份推到 Gitee 私有仓库（走本机 git）或 WebDAV
   backup: {
+    dir: '', // 本地备份 zip 放哪；留空 = <aurabot 家目录>/backups
     remote: {
       enabled: false, // 到点自动「打包 + 推送」；关了就只剩面板手动推
       provider: 'gitee', // gitee | webdav
@@ -545,8 +550,14 @@ export function normalize(raw) {
   c.qqApi.enabled = bool(c.qqApi.enabled, true)
   c.gateway = c.gateway === 'onebot' ? 'onebot' : 'snowluma'
   // 只认绝对路径（Windows 的 D:\\… 或 Linux 的 /…），别的当没填
-  c.workspaceDir = String(c.workspaceDir || '').trim()
-  if (c.workspaceDir && !/^([a-zA-Z]:[\\/]|\/)/.test(c.workspaceDir)) c.workspaceDir = ''
+  const absoluteOrEmpty = (value) => {
+    const s = String(value || '').trim()
+    return /^([a-zA-Z]:[\\/]|\/)/.test(s) ? s : ''
+  }
+  c.workspaceDir = absoluteOrEmpty(c.workspaceDir)
+  c.defaultWorkspaceDir = absoluteOrEmpty(c.defaultWorkspaceDir)
+  c.modulesDir = absoluteOrEmpty(c.modulesDir)
+  c.localDir = absoluteOrEmpty(c.localDir)
   // 视觉能力：auto = 问 DSH 的模型元数据；on / off = 主人手动声明（覆盖元数据）
   c.model.vision = c.model.vision === 'on' || c.model.vision === 'off' ? c.model.vision : 'auto'
   // 识图模型：{ provider, model } 两个都填了才算；坏数据 / 只填一半一律当没配
@@ -1030,6 +1041,7 @@ export function normalize(raw) {
   c.imageGen.fallbackEnabled = bool(c.imageGen.fallbackEnabled, false)
   c.imageGen.fallbacks = (Array.isArray(c.imageGen.fallbacks) ? c.imageGen.fallbacks : []).map(e => ({ id: String(e?.id || '').slice(0, 100), provider: e?.provider === 'codex' ? 'codex' : 'openai', baseUrl: String(e?.baseUrl || '').trim(), apiKey: String(e?.apiKey || ''), model: String(e?.model || '').trim() })).filter(e => e.id)
   c.imageGen.enabled = bool(c.imageGen.enabled, false)
+  c.imageGen.dir = absoluteOrEmpty(c.imageGen.dir)
   // 手工改配置文件 / 从旧版复制过来时，常见前后空格和换行：不归一化会让「看起来填了」的地址或
   // 模型名实际带空白，请求失败又很难查。Key 也去掉换行与首尾空格（不改变可见字符）。
   c.imageGen.baseUrl = String(c.imageGen.baseUrl || '').trim().slice(0, 500)
@@ -1122,6 +1134,7 @@ export function normalize(raw) {
   // owner/repo 只留 URL 白名单字符（@ : / ? # 空格等能改语义的直接去掉，push 时还有白名单硬校验兜底）；
   // branch 拒 .. 与 - 开头，防 refspec/选项注入。
   c.backup = c.backup || {}
+  c.backup.dir = absoluteOrEmpty(c.backup.dir)
   if (!isObj(c.backup.remote)) c.backup.remote = { ...DEFAULTS.backup.remote }
   const br = c.backup.remote
   br.enabled = bool(br.enabled, false)

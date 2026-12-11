@@ -6,7 +6,7 @@ import { createImageGen, drawResultBlocks, drawToolMessage, imageToolBlock, reso
 import { listPaintings, openPaintFolder, paintingPath, rememberPainting, removePainting, savePainting } from '../../features/paintings.js'
 import { defineTool, str, int } from '../../tools/tools.js'
 import { SIZE_OPTIONS } from '../../features/image-shape.js'
-import { dataDir } from '../../core/store.js'
+import { imageGenDir } from '../../core/paths.js'
 import { mimeOf } from '../../chat/inbound.js'
 import { drawFormat, gifFrameCount } from '../../features/image-format.js'
 import { mergeFromPanel } from '../../core/config.js'
@@ -100,7 +100,7 @@ export default {
     api.route('/image/gallery', async (req) => {
       const q = api.core.http.query(req)
       const limit = q && q.limit ? Number(q.limit) : api.config().imageGen.galleryShown
-      return { ok: true, ...listPaintings({ limit }), dir: dataDir('imagegen') }
+      return { ok: true, ...listPaintings({ limit }), dir: imageGenDir() }
     })
     api.route('/image/gallery/image', async (req, res) => {
       const p = paintingPath(api.core.http.query(req).file)

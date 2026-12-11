@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { homedir } from 'node:os'
 import { createHash } from 'node:crypto'
 import { dataDir, readJson, writeJson } from '../core/store.js'
+import { songRootDir } from '../core/paths.js'
 import { searchSongs, songUrl, account } from './netease.js'
 import { readZip } from './zip.js'
 import { installLinuxUv } from './linux-uv.js'
@@ -149,9 +150,9 @@ export function dirSize(dir) {
   return total
 }
 
-/** 翻唱环境的根目录：老安装沿用 C:\Aurabot\rvc，新安装放用户目录下。 */
+/** 翻唱环境的根目录：老安装沿用 C:\Aurabot\rvc，新安装放非 C 盘的 <盘符>:\aurabot\rvc。 */
 export function defaultRoot(platform = process.platform) {
-  return platform === 'win32' && existsSync(LEGACY_ROOT) ? LEGACY_ROOT : join(homedir(), 'Aurabot', 'rvc')
+  return platform === 'win32' && existsSync(LEGACY_ROOT) ? LEGACY_ROOT : songRootDir()
 }
 
 /**

@@ -8,11 +8,11 @@ A persona, a mood, and a memory of her own. She chats, sees images, sends voice 
 
 **English** · [简体中文](README.md)
 
-[![release](https://img.shields.io/github/v/release/aureth-labs/dsh-aurabot-qq?include_prereleases&label=release&color=4a7dff)](https://github.com/aureth-labs/dsh-aurabot-qq/releases)
-[![license](https://img.shields.io/github/license/aureth-labs/dsh-aurabot-qq?color=3fb950)](LICENSE)
+[![release](https://img.shields.io/github/v/release/fidstar/dsh-aurabot-rebuild?include_prereleases&label=release&color=4a7dff)](https://github.com/fidstar/dsh-aurabot-rebuild/releases)
+[![license](https://img.shields.io/github/license/fidstar/dsh-aurabot-rebuild?color=3fb950)](LICENSE)
 [![DSH plugin](https://img.shields.io/badge/DeepSeek%20Harness-plugin-6a5acd)](https://github.com/deepseek-ai/deepseek-harness)
 [![QQ](https://img.shields.io/badge/QQ-SnowLuma%20%2F%20OneBot%20v11-12b7f5)](https://github.com/SnowLuma/SnowLuma)
-[![stars](https://img.shields.io/github/stars/aureth-labs/dsh-aurabot-qq?color=f5b301)](https://github.com/aureth-labs/dsh-aurabot-qq/stargazers)
+[![stars](https://img.shields.io/github/stars/fidstar/dsh-aurabot-rebuild?color=f5b301)](https://github.com/aureth-labs/dsh-aurabot-qq/stargazers)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](#-contributing)
 
 </div>
@@ -69,13 +69,13 @@ QQ ⇄ SnowLuma (OneBot v11; or your existing bot) ⇄ Aurabot plugin ⇄ DSH se
 **Windows desktop:**
 
 ```powershell
-& "$env:LOCALAPPDATA\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add github:aureth-labs/dsh-aurabot-qq
+& "$env:LOCALAPPDATA\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add github:fidstar/dsh-aurabot-rebuild
 ```
 
 **Linux / Docker** (replace `<profile>` with yours; run inside the container if applicable):
 
 ```bash
-dsh plugin --profile <profile> add github:aureth-labs/dsh-aurabot-qq
+dsh plugin --profile <profile> add github:fidstar/dsh-aurabot-rebuild
 ```
 
 Restart DSH; **Aurabot** appears in the sidebar under *Automation*.
@@ -174,7 +174,7 @@ Bring the error and version from the panel’s *Logs* page to the QQ group (QR b
 ## 🧑‍💻 Development
 
 ```bash
-git clone https://github.com/aureth-labs/dsh-aurabot-qq.git
+git clone https://github.com/fidstar/dsh-aurabot-rebuild.git
 cd dsh-aurabot-qq
 npm test        # unit tests + end-to-end tests with a fake DSH host and a mock OneBot
 ```
