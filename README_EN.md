@@ -64,7 +64,7 @@ QQ ⇄ SnowLuma (OneBot v11; or your existing bot) ⇄ Aurabot plugin ⇄ DSH se
 
 **Requirements:** a machine that runs DeepSeek Harness (Windows is easiest), a spare QQ account for the bot, and a QQ gateway (SnowLuma on Windows; any OneBot v11 implementation on Linux/Docker).
 
-### 1. Install the plugin
+### 1. Install V1 from the main branch
 
 **Windows desktop:**
 
@@ -72,7 +72,7 @@ QQ ⇄ SnowLuma (OneBot v11; or your existing bot) ⇄ Aurabot plugin ⇄ DSH se
 & "$env:LOCALAPPDATA\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add github:fidstar/dsh-aurabot-rebuild
 ```
 
-**Linux / Docker** (replace `<profile>` with yours; run inside the container if applicable):
+**Linux / Docker** (replace `web` with your profile name; run inside the container if applicable):
 
 ```bash
 dsh plugin --profile <profile> add github:fidstar/dsh-aurabot-rebuild
@@ -92,7 +92,9 @@ Restart DSH; **Aurabot** appears in the sidebar under *Automation*.
 
 ### 3. Upgrade
 
-Re-run the install command and restart DSH — settings, persona and memory are preserved. Enable *subscribe to unstable versions* in the panel for beta/rc update notices.
+V1 receives essential bug fixes only. V2 previews appear on the Overview page without opening a dialog. Select the version title or update button to review the preview and rollback options. Only stable V2 releases starting with **2.0.1** open the upgrade dialog automatically.
+
+**Some data will be lost during migration.** Back up V1 before confirming. Review the second warning and hold the red button for 5 seconds to start the download from the same GitHub mirror. AuraBot reloads automatically after installation. Choose **Back up and migrate** in V2. Check the selected persona, QQ bot, memories and impressions. Short-term state and diaries are excluded.
 
 ## 🧩 Module system
 
@@ -168,7 +170,7 @@ Edit the persona section by section in the panel (effective next turn); features
 <details>
 <summary><b>Install fails / errors?</b></summary>
 
-Bring the error and version from the panel’s *Logs* page to the QQ group (QR below), or open a [GitHub issue](https://github.com/aureth-labs/dsh-aurabot-qq/issues).
+Bring the error and version from the panel’s *Logs* page to the QQ group (QR below), or open a [GitHub issue](https://github.com/aureth-labs/dsh-aurabot/issues).
 </details>
 
 ## 🧑‍💻 Development
@@ -201,8 +203,8 @@ Requires Node.js ≥ 22.13.0.
 
 Issues and PRs are welcome!
 
-- **Bug / feature request**: [open an issue](https://github.com/aureth-labs/dsh-aurabot-qq/issues) (please search first)
-- **Code**: [fork → PR](https://github.com/aureth-labs/dsh-aurabot-qq/pulls); include regression tests for fixes; modules belong in the [module repo](https://github.com/aureth-labs/dsh-aurabot-qq-mods)
+- **Bug / feature request**: [open an issue](https://github.com/aureth-labs/dsh-aurabot/issues) (please search first)
+- **Code**: [fork → PR](https://github.com/aureth-labs/dsh-aurabot/pulls); include regression tests for fixes; modules belong in the [module repo](https://github.com/aureth-labs/dsh-aurabot-qq-mods)
 - **Modules**: start with the [tutorial](docs/MODULE-TUTORIAL.md)
 - Contributors are credited in the changelog and PR history 💙
 
@@ -216,10 +218,10 @@ QQ group (install help, usage, ideas — please include the error from the panel
 
 ## 📈 Star history
 
-<a href="https://www.star-history.com/?repos=aureth-labs%2Fdsh-aurabot-qq&type=date&legend=top-left">
+<a href="https://www.star-history.com/?repos=aureth-labs%2Fdsh-aurabot&type=date&legend=top-left">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=aureth-labs/dsh-aurabot-qq&type=date&theme=dark&legend=top-left" />
-    <img alt="Star history" src="https://api.star-history.com/svg?repos=aureth-labs/dsh-aurabot-qq&type=date&legend=top-left" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=aureth-labs/dsh-aurabot&type=date&theme=dark&legend=top-left" />
+    <img alt="Star history" src="https://api.star-history.com/svg?repos=aureth-labs/dsh-aurabot&type=date&legend=top-left" />
   </picture>
 </a>
 

@@ -14,6 +14,7 @@ import { readFileSync, existsSync, writeFileSync, unlinkSync, statSync, mkdirSyn
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawn } from 'node:child_process'
+import { createInterface } from 'node:readline'
 import net from 'node:net'
 import { isDeepStrictEqual } from 'node:util'
 import { randomUUID } from 'node:crypto'
@@ -52,6 +53,7 @@ import { createModules, API_VERSION } from './core/modules.js'
 import { createCommunity, REGISTRY_URL, GITEE_MIRROR } from './core/community.js'
 import { createApprovalRelay } from './security/approval.js'
 import { createNoticeRelay, normalizeWorkspace } from './features/notice.js'
+import { workspacePath } from './core/workspace-path.js'
 import { captureSystemPrompt } from './security/leak-guard.js'
 import { applyPendingRestore, cancelRestore, createBackup, listBackups, pendingModules, pendingRestore, setPendingModules, stageReceivedBackup, stageRestore } from './core/backup.js'
 import { pushBackup, listWebdavBackups, downloadWebdavBackup } from './core/backup-push.js'
@@ -66,7 +68,13 @@ import { createOutboundPolicy } from './chat/outbound-policy.js'
 import { createPurposePolicy, createSharedBudget } from './features/proactive-policy.js'
 
 export const name = 'aurabot'
-export const inject = ['agents', 'sessions', 'webServer', 'timer', 'workspaceRegistry', 'attachments', 'systemPrompt', 'llm']
+export const inject = ['agents', 'sessions', 'webServer', 'workspaceRegistry', 'attachments', 'systemPrompt', 'llm']
+
+function interval(fn, ms) {
+  const handle = setInterval(fn, ms)
+  handle.unref?.()
+  return () => clearInterval(handle)
+}
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const PKG = (() => {
@@ -82,6 +90,10 @@ const PREFIX = '/aurabot/api'
  * - 网页版：PATH 里的 dsh（Windows 上 .cmd 要过 shell）。
  */
 function updateExec(env, args) {
+  // 用 node .../dsh/lib/bin.js 启动的网页版不一定把 dsh 加入了 PATH。
+  if (/[\\/]dsh[\\/]lib[\\/]bin\.js$/.test(process.argv[1] || '')) {
+    return { cmd: process.execPath, cmdArgs: [process.argv[1], ...args], env: process.env, shell: false }
+  }
   if (env.mode === 'desktop' && env.resourcesPath) {
     const cliJs = join(env.resourcesPath, 'app.asar', 'dsh', 'node_modules', '@deepseek-ai', 'dsh-desktop-host', 'lib', 'cli.js')
     if (existsSync(cliJs)) {
@@ -111,7 +123,7 @@ function tcpOpen(port, host = '127.0.0.1', timeoutMs = 800) {
 }
 
 /** 跑更新命令，收集输出；3 分钟没结束就杀掉。 */
-function runUpdate(cmd, args, env, shell = false) {
+function runUpdate(cmd, args, env, shell, onLine) {
   return new Promise((resolve) => {
     let out = ''
     let done = false
@@ -126,14 +138,29 @@ function runUpdate(cmd, args, env, shell = false) {
       try { child.kill() } catch (error) {}
       finish({ ok: false, message: '更新超时（3 分钟），可能网络不通', output: out.slice(-4000) })
     }, 180000)
-    child.stdout?.on('data', (b) => { out += String(b) })
-    child.stderr?.on('data', (b) => { out += String(b) })
+    for (const stream of [child.stdout, child.stderr]) {
+      if (!stream) continue
+      createInterface({ input: stream, crlfDelay: Infinity }).on('line', (line) => {
+        if (done) return
+        if (line.startsWith('{')) {
+          onLine?.(line)
+          if (!line.includes('"level":"error"')) return
+          try {
+            const event = JSON.parse(line)
+            line = [event.err?.code || event.code, event.err?.message || event.message].filter(Boolean).join(' ')
+          } catch { return }
+        }
+        if (line) out = (out + redact(line) + '\n').slice(-4000)
+      })
+    }
     child.on('error', (error) => { clearTimeout(timer); finish({ ok: false, message: '更新失败：' + error.message }) })
-    child.on('exit', (code) => {
+    child.on('close', (code) => {
       clearTimeout(timer)
       finish(code === 0
-        ? { ok: true, message: '更新命令跑完了，重启 DSH 生效', output: out.slice(-4000) }
-        : { ok: false, message: '更新命令退出码 ' + code, output: out.slice(-4000) })
+        ? { ok: true, message: '更新命令已完成', output: out.slice(-4000) }
+        : { ok: false, message: out.includes('ERR_PNPM_IGNORED_BUILDS')
+          ? '依赖的构建脚本被拦截，请检查 DSH 的插件安装配置。'
+          : 'DSH 安装未完成（退出码 ' + code + '），请检查错误详情后重试。', output: out.trim() })
     })
   })
 }
@@ -170,7 +197,8 @@ export function apply(ctx) {
   // 会话压缩线的落地状态：patch 在 DSH 启动时读一次，改完要重启才生效，面板据此提示
   let compactionState = { ok: true, changed: false, error: '' }
   const syncCompaction = () => {
-    const result = applyCompactionConfig(cfg.model)
+    // 有 environments 的就是 DSH 0.4 以后的宿主
+    const result = applyCompactionConfig(cfg.model, { retainTail: Boolean(ctx.workspaceRegistry?.environments) })
     compactionState = { ok: result.ok !== false, changed: Boolean(result.changed), error: result.error || '', ...normalizeRatios(cfg.model) }
     if (result.error) log.warn('会话压缩阈值没写进 patch：' + result.error)
     else if (result.changed) log.info(`会话压缩阈值已写进 patch（${compactionState.thresholdRatio} / 保留 ${compactionState.retainRatio}），重启 DSH 后生效`)
@@ -416,7 +444,7 @@ export function apply(ctx) {
     }
   }
   // 连接后漏掉的、或补发中途又断网的，定时再试；没连接时直接返回。
-  ctx.effect(() => ctx.interval(() => { flushOutbox().catch(() => {}) }, 10_000), 'aurabot: 补发队列')
+  ctx.effect(() => interval(() => { flushOutbox().catch(() => {}) }, 10_000), 'aurabot: 补发队列')
 
   /** 预热阶段变化时记一条 info（同一阶段不重复刷）。 */
   function setWarmupPhase (phase, label) {
@@ -454,7 +482,7 @@ export function apply(ctx) {
       warmupProbing = false
     }
   }
-  ctx.effect(() => ctx.interval(() => { probeWarmup().catch(() => {}) }, 2000), 'aurabot: 网关预热探测')
+  ctx.effect(() => interval(() => { probeWarmup().catch(() => {}) }, 2000), 'aurabot: 网关预热探测')
   const groupRoles = createGroupRoles({ onebot, getConfig, log: logger.child('chat') })
   const local = createLocal({ getConfig, log: logger })
   const mutes = createMutes()
@@ -1143,7 +1171,7 @@ export function apply(ctx) {
     const sid = String(sessionId || '')
     if (!sid) return ''
     const hit = workspaceList().find((w) => (w?.sessionIds || []).some((x) => String(x) === sid))
-    return hit ? String(hit.path || '') : ''
+    return hit ? workspacePath(ctx.workspaceRegistry, hit) : ''
   }
   // 上一次往私人会话推提醒的时间：10 秒内不再推，避免连着进来几批时刷屏
   let lastNoticePush = 0
@@ -1301,7 +1329,7 @@ export function apply(ctx) {
     }
   }
   const safe = (fn, label) => () => { Promise.resolve().then(fn).catch((error) => log.warn(`${label}出错：`, error.message)) }
-  ctx.effect(() => ctx.interval(safe(watchdog, '看门狗'), 30_000), 'aurabot: 看门狗')
+  ctx.effect(() => interval(safe(watchdog, '看门狗'), 30_000), 'aurabot: 看门狗')
   const firstWatch = setTimeout(safe(watchdog, '看门狗'), 3000)
   firstWatch.unref?.()
   ctx.effect(() => () => {
@@ -1562,7 +1590,7 @@ export function apply(ctx) {
     const c = loadConfig()
     const n = c.notice || {}
     const workspaces = workspaceList().map((w) => {
-      const path = String(w?.path || '')
+      const path = workspacePath(ctx.workspaceRegistry, w)
       const key = normalizeWorkspace(path)
       const o = n.workspaces?.[key] || {}
       return {
